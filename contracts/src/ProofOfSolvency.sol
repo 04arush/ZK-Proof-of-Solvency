@@ -25,12 +25,15 @@ contract ProofOfSolvency {
         address indexed prover
     );
 
+    event RootUpdated(bytes32 indexed oldRoot, bytes32 indexed newRoot);
+
 
     // ======================== Errors =========================
 
     error InvalidProof();
     error RootMismatch();
     error NotOwner();
+    error InvalidVerifier();
 
 
     // ======================= Functions =======================
@@ -38,15 +41,18 @@ contract ProofOfSolvency {
     // ---------------------- Constructor ----------------------
 
     constructor(address _verifier, bytes32 _merkleRoot) {
+        if (_verifier.code.length == 0) revert InvalidVerifier();
         verifier = IVerifier(_verifier);
         merkleRoot = _merkleRoot;
         owner = msg.sender;
+        emit RootUpdated(bytes32(0), _merkleRoot);
     }
 
-    // ------------------ Exeternal Functions ------------------
+    // ------------------ External Functions ------------------
 
     function updateRoot(bytes32 _newRoot) external {
         if (msg.sender != owner) revert NotOwner();
+        emit RootUpdated(merkleRoot, _newRoot);
         merkleRoot = _newRoot;
     }
 

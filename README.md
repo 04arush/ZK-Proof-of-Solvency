@@ -4,7 +4,7 @@ A zero-knowledge proof-of-solvency protocol that allows an asset custodian to pr
 
 ## What This Proves
 
-This system provides a mathematical guarantee of liability solvency and honest individual inclusion. It cryptographically proves that a specific user's balance is correctly included as a leaf in a Merkle Sum Tree, that the tree's root sum matches the custodian's publicly declared aggregate liability, and that every balance represented in the tree is non-negative (within the `[0, 2^64)` range). Ensuring non-negativity prevents the operator from hiding reserve deficits by injecting fake negative-balance accounts to artificially decrease the declared liabilities, all while preserving user privacy by keeping secrets and individual balances fully off-chain.
+This system provides a mathematical guarantee of liability solvency and honest individual inclusion. It cryptographically proves that a specific user's balance is correctly included as a leaf in a Merkle Sum Tree, that the tree's root sum matches the custodian's publicly declared aggregate liability, and that the user's balance and every sibling subtree sum on their path are non-negative (within the `[0, 2^64)` range). Ensuring non-negativity prevents the operator from hiding reserve deficits by injecting fake negative-balance accounts to artificially decrease the declared liabilities, all while preserving user privacy by keeping secrets and individual balances fully off-chain.
 
 ## Prerequisites
 
@@ -31,9 +31,10 @@ Follow these steps in order to set up a working local environment:
    nargo compile
    ```
 
-3. **Compile the smart contracts**:
+3. **Install Foundry dependencies and compile the smart contracts**:
    ```bash
    cd ../../contracts
+   forge install foundry-rs/forge-std --no-git
    forge build
    ```
 
@@ -64,9 +65,10 @@ npx tsx src/genVerifier.ts
 ```
 
 ### 4. Run the Proving Pipeline
-Execute the off-chain pipeline to generate witness data, construct the UltraHonk proof, verify it locally, and export the output payload (`proof.json`):
+First write the circuit inputs for a demo user (`leafIndex` 0–3) to the gitignored `witness.json`, then execute the off-chain pipeline to solve the witness, construct the UltraHonk proof, verify it locally, and export the output payload (`proof.json`):
 ```bash
 cd scripts
+npx tsx src/witness.ts 0
 npx tsx src/prove.ts
 ```
 

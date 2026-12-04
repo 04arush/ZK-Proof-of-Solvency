@@ -99,7 +99,38 @@ contract ProofOfSolvencyTest is Test {
 
     function test_updateRoot_succeeds() public {
         bytes32 newRoot = bytes32(uint256(1));
+        vm.expectEmit(true, true, false, false);
+        emit ProofOfSolvency.RootUpdated(root, newRoot);
         pos.updateRoot(newRoot);
         assertEq(pos.merkleRoot(), newRoot);
+    }
+
+
+    // ===================== constructor ======================
+
+    function test_constructor_revertsOnVerifierWithoutCode() public {
+        vm.expectRevert(ProofOfSolvency.InvalidVerifier.selector);
+        new ProofOfSolvency(address(0xbeef), root);
+    }
+
+    function test_constructor_emitsRootUpdated() public {
+        vm.expectEmit(true, true, false, false);
+        emit ProofOfSolvency.RootUpdated(bytes32(0), root);
+        new ProofOfSolvency(address(verifier), root);
+    }
+
+    // =================== Public input bounds =================
+
+    function test_proveAndRecord_revertsOnNonCanonicalTotal() public {
+        // total + p is the same field element; the verifier must reject it rather than
+        // let the event report an inflated total.
+        uint256 p = 21888242871839275222246405745257275088548364400416034343698204186575808495617;
+        vm.expectRevert(ProofOfSolvency.InvalidProof.selector);
+        pos.proveAndRecord(proof, root, total + p);
+    }
+
+    function test_proveAndRecord_revertsOnWrongTotal() public {
+        vm.expectRevert(ProofOfSolvency.InvalidProof.selector);
+        pos.proveAndRecord(proof, root, total - 1);
     }
 }

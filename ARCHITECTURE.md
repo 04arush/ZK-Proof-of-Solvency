@@ -18,7 +18,7 @@ A **Merkle Sum Tree** extends this structure by requiring every node to store bo
                     +-----------------------------+
                     |          Root Node          |
                     |  hash: parent_hash(AB, CD)  |
-                    |  sum:  300 (total reserves) |
+                    |  sum: 300 (total liabilities)|
                     +--------------+--------------+
                                    |
                   +----------------+----------------+
@@ -58,8 +58,16 @@ Because user accounts are kept confidential, honest users who verify their indiv
 To prevent this attack, the system must mathematically prove that every single user balance and sibling sum along the inclusion path is non-negative. 
 
 In our Noir circuit, this is enforced by:
-1. Declaring the user's `balance` input as an unsigned 64-bit integer type (`u64`). Noir's compiler automatically enforces range-proof constraints in the arithmetic circuit, ensuring that the witness value lies strictly in the range `[0, 2^64)` and cannot underflow or overflow the field size.
-2. Walking the path upward and ensuring that sibling sums are carried and constrained as valid positive values. This guarantees that no negative leaf or internal node can be injected, forcing the root sum to represent a mathematically honest sum of non-negative liabilities.
+1. Declaring the user's `balance` input as an unsigned 64-bit integer (`u64`). Noir range-constrains integer-typed inputs, so the witness value must lie in `[0, 2^64)`.
+2. Declaring every sibling sum on the path (`path_sums`) as `u64` as well, and carrying the running node sum as a `u64` whose additions are overflow-checked. A sibling subtree cannot hide a "negative" sum (a field element `p - x`), and no node sum can wrap around the field.
+
+Because `root_sum = balance + Σ sibling sums` with every term non-negative, each verified inclusion proof guarantees the declared liabilities are at least the verifying user's balance, and no negative subtree on that user's path can offset them. (An earlier version declared `path_sums` as `Field`, which allowed exactly the attack above; `test_negative_sibling_sum_rejected` in `main.nr` covers it.)
+
+### Remaining Trust Assumptions
+- **Shared leaves**: a leaf is `Poseidon(secret, balance)`. If the operator gives two users with the same balance the same secret, both users verify against one leaf and that liability is counted once. The off-chain builder rejects duplicate secrets, but users cannot check this themselves. A production design should bind each leaf to an identifier the user recognises (e.g. a hash of their account ID).
+- **Secret entropy**: leaf hashes are visible to neighbouring users as path siblings. Secrets must be random field elements, or a leaf's balance can be brute-forced. The demo uses small secrets for readability only.
+- **Neighbour sums**: a level-0 sibling sum is the neighbouring user's exact balance. This is inherent to Merkle Sum Trees.
+- **Proof attribution**: the proof is not bound to `msg.sender`, so anyone can resubmit a proof seen on-chain or in the mempool. The `prover` field of `SolvencyProven` identifies the submitter, not the account owner.
 
 ---
 
