@@ -1,116 +1,73 @@
 import { hashLeaf, hashNode } from "./poseidon.js";
 
-export type TreeNode = {
-    hash: bigint;
-    sum: bigint;
-};
+export type TreeNode = { hash: bigint; sum: bigint };
+export type Leaf = { userId: bigint; salt: bigint; balance: bigint };
+export type MerklePath = { siblings: TreeNode[]; isRight: boolean[] };
 
-export type MerkleProof = {
-    leaf: TreeNode;
-    pathElements: TreeNode[];   // sibling at each level, bottom -> root
-    pathIndices: number[]; // 0 = current node is left child, 1 = current node is right child
-    root: TreeNode;
-};
+// Must match DEPTH in circuits/inclusion_proof/src/main.nr.
+export const TREE_DEPTH = 20;
+export const MAX_U128 = (1n << 128n) - 1n;
 
-// Must match `DEPTH` in circuits/inclusion_proof/src/main.nr: the circuit only accepts
-// paths of exactly this length.
-export const TREE_DEPTH = 2;
+// Merkle sum tree. Only non-empty nodes are stored; empty subtrees use precomputed hashes.
+export class SumTree {
+    private readonly levels: TreeNode[][];
+    private readonly empty: TreeNode[];
 
-// BN254 scalar field order: Poseidon inputs must be canonical field elements.
-export const FIELD_MODULUS =
-    21888242871839275222246405745257275088548364400416034343698204186575808495617n;
+    constructor(leaves: Leaf[], readonly depth: number = TREE_DEPTH) {
+        if (leaves.length === 0) throw new Error("no leaves");
+        if (leaves.length > 2 ** depth) throw new Error(`too many leaves for depth ${depth}`);
 
-// Balances and every node sum must fit in a u64, or the circuit's range checks reject them.
-export const MAX_U64 = (1n << 64n) - 1n;
-
-// Building the tree
-export function buildTree(leaves: {
-    secret: bigint;
-    balance: bigint
-}[], depth: number = TREE_DEPTH) {
-
-    const size = 1 << depth;
-    if (leaves.length === 0) throw new Error("buildTree: no leaves");
-    if (leaves.length > size) {
-        throw new Error(`buildTree: ${leaves.length} leaves do not fit in a depth-${depth} tree (max ${size})`);
-    }
-
-    const seen = new Set<bigint>();
-    let total = 0n;
-    leaves.forEach(({ secret, balance }, i) => {
-        if (balance < 0n || balance > MAX_U64) {
-            throw new Error(`buildTree: leaf ${i} balance ${balance} is outside [0, 2^64)`);
+        const ids = new Set<bigint>();
+        let total = 0n;
+        for (const [i, { userId, balance }] of leaves.entries()) {
+            if (balance < 0n || balance > MAX_U128) throw new Error(`leaf ${i}: balance out of range`);
+            if (ids.has(userId)) throw new Error(`leaf ${i}: duplicate user`);
+            ids.add(userId);
+            total += balance;
         }
-        if (secret <= 0n || secret >= FIELD_MODULUS) {
-            throw new Error(`buildTree: leaf ${i} secret must be in [1, field modulus)`);
+        if (total > MAX_U128) throw new Error("total liabilities overflow u128");
+
+        this.empty = [{ hash: hashLeaf(0n, 0n, 0n), sum: 0n }];
+        for (let l = 0; l < depth; l++) {
+            const e = this.empty[l];
+            this.empty.push({ hash: hashNode(e.hash, 0n, e.hash, 0n), sum: 0n });
         }
-        // Two users sharing a secret would share a leaf hash, so one leaf could be shown to
-        // both of them and their liabilities counted only once.
-        if (seen.has(secret)) throw new Error(`buildTree: leaf ${i} reuses a secret`);
-        seen.add(secret);
-        total += balance;
-    });
-    if (total > MAX_U64) throw new Error(`buildTree: total liabilities ${total} overflow u64`);
 
-    // Pad the leaves to exactly 2^depth with zero-balance leaves
-    const paddedLeaves = [...leaves];
-    while (paddedLeaves.length < size) {
-        paddedLeaves.push({ secret: 0n, balance: 0n });
-    }
-
-    // level 0 = leaves
-    const levels: TreeNode[][] = [];
-    levels[0] = paddedLeaves.map(({ secret, balance }) => ({
-        hash: hashLeaf(secret, balance),
-        sum: balance,
-    }));
-
-    // Build up level by level
-    let current = levels[0];
-    while (current.length > 1) {
-        const next: TreeNode[] = [];
-        for (let i = 0; i < current.length; i += 2) {
-            const left = current[i];
-            const right = current[i + 1];
-            next.push({
-                hash: hashNode(left.hash, left.sum, right.hash, right.sum),
-                sum: left.sum + right.sum,
-            });
+        this.levels = [leaves.map((l) => ({ hash: hashLeaf(l.userId, l.salt, l.balance), sum: l.balance }))];
+        for (let l = 0; l < depth; l++) {
+            const cur = this.levels[l];
+            const next: TreeNode[] = [];
+            for (let i = 0; i < cur.length; i += 2) {
+                const left = cur[i];
+                const right = cur[i + 1] ?? this.empty[l];
+                next.push({
+                    hash: hashNode(left.hash, left.sum, right.hash, right.sum),
+                    sum: left.sum + right.sum,
+                });
+            }
+            this.levels.push(next);
         }
-        levels.push(next);
-        current = next;
     }
 
-    return levels;  // levels[last] is [root]
-}
-
-
-// Extraction a proof
-export function getProof(
-    levels: TreeNode[][],
-    leafIndex: number
-): MerkleProof {
-    if (!Number.isInteger(leafIndex) || leafIndex < 0 || leafIndex >= levels[0].length) {
-        throw new Error(`getProof: leaf index ${leafIndex} out of range`);
-    }
-    const pathElements: TreeNode[] = [];
-    const pathIndices: number[] = [];
-
-    let index = leafIndex;
-    for (let level = 0; level < levels.length - 1; level++) {
-        const isRight = index % 2;  // 1 if current node is right child
-        const siblingIndex = isRight ? index - 1 : index + 1;
-        pathElements.push(levels[level][siblingIndex]);
-        pathIndices.push(isRight);
-        index = Math.floor(index / 2);  // move up to the parent
+    get root(): TreeNode {
+        return this.levels[this.depth][0];
     }
 
-    const root = levels[levels.length - 1][0];
-    
-    return {
-        leaf: levels[0][leafIndex],
-        pathElements,
-        pathIndices,
-        root,
-    };
+    leaf(index: number): TreeNode {
+        const leaf = this.levels[0][index];
+        if (!leaf) throw new Error(`leaf index ${index} out of range`);
+        return leaf;
+    }
+
+    path(index: number): MerklePath {
+        this.leaf(index);
+        const siblings: TreeNode[] = [];
+        const isRight: boolean[] = [];
+        for (let l = 0; l < this.depth; l++) {
+            siblings.push(this.levels[l][index ^ 1] ?? this.empty[l]);
+            isRight.push((index & 1) === 1);
+            index >>= 1;
+        }
+        return { siblings, isRight };
+    }
 }
