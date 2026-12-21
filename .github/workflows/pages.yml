@@ -17,7 +17,7 @@ jobs:
       - run: npm ci && npm run build
         working-directory: web
         env:
-          VITE_REGISTRY: "0xB4aCEF24bBdB2c033c6de223660ffA3c19CD5134"
+          VITE_REGISTRY: "0xE9558b2FFFa79ae52a3E92797D898abdaB88c7E5"
           VITE_CHAIN_ID: "11155111"
           VITE_RPC_URL: "https://ethereum-sepolia-rpc.publicnode.com"
           VITE_SYMBOL: "ETH"

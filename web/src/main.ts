@@ -14,9 +14,10 @@ const client = () => createPublicClient({ transport: http(rpc.value) });
 const message = (e: unknown) =>
     e instanceof Error && !("shortMessage" in e) ? e.message : "The network did not answer. Try another RPC endpoint.";
 
-function amount(units: bigint): string {
+// Totals are shortened to `places` decimals; a customer's own balance is always shown in full.
+function amount(units: bigint, places = 6): string {
     const [whole, fraction = ""] = formatUnits(units, decimals).split(".");
-    const short = fraction.slice(0, 4).replace(/0+$/, "");
+    const short = fraction.slice(0, places).replace(/0+$/, "");
     return `${BigInt(whole).toLocaleString("en")}${short && "." + short} ${VITE_SYMBOL}`;
 }
 
@@ -72,7 +73,7 @@ form.addEventListener("submit", async (event) => {
         } else if (bundle.epochId !== status.epochId) {
             showResult("warn", "Counted, but in an older snapshot", "Download the latest proof file and check again.");
         } else {
-            showResult("good", "Your balance is counted", `Exactly ${amount(balance)} of the total owed is yours.`);
+            showResult("good", "Your balance is counted", `Exactly ${amount(balance, decimals)} of the total owed is yours.`);
         }
     } catch (error) {
         showResult("bad", "The check could not run", message(error));
@@ -82,7 +83,46 @@ form.addEventListener("submit", async (event) => {
     }
 });
 
+// Demo customers, written by scripts/src/exportDemo.ts. A real deployment has none.
+type Demo = { accountId: string; balance: string; file: string };
+const isDemo = (d: any): d is Demo =>
+    typeof d?.accountId === "string" && /^\d+(\.\d+)?$/.test(d?.balance) && /^[\w-]+\.json$/.test(d?.file);
+
+async function fillIn(demo: Demo) {
+    const response = await fetch(`./demo/${demo.file}`);
+    if (!response.ok) throw new Error("The demo proof file is missing.");
+    const files = new DataTransfer();
+    files.items.add(new File([await response.blob()], demo.file, { type: "application/json" }));
+    $<HTMLInputElement>("bundle").files = files.files;
+    $<HTMLInputElement>("account").value = demo.accountId;
+    $<HTMLInputElement>("balance").value = demo.balance;
+    $("result").hidden = true;
+    button.focus();
+}
+
+async function loadDemos() {
+    const response = await fetch("./demo/customers.json").catch(() => null);
+    const demos: unknown = response?.ok ? await response.json().catch(() => null) : null;
+    if (!Array.isArray(demos) || !demos.every(isDemo) || demos.length === 0) return;
+    for (const demo of demos) {
+        const item = document.createElement("li");
+        const id = document.createElement("code");
+        id.textContent = demo.accountId;
+        const balance = document.createElement("span");
+        balance.textContent = `${demo.balance} ${VITE_SYMBOL}`;
+        const use = document.createElement("button");
+        use.type = "button";
+        use.textContent = "Fill in";
+        use.setAttribute("aria-label", `Fill in ${demo.accountId}`);
+        use.addEventListener("click", () => fillIn(demo).catch((e) => showResult("bad", "The check could not run", message(e))));
+        item.append(id, balance, use);
+        $("demo-list").append(item);
+    }
+    $("demo").hidden = false;
+}
+
 rpc.value = VITE_RPC_URL;
+void loadDemos();
 $("unit").textContent = VITE_SYMBOL;
 $("registry").textContent = registry;
 const load = () => refresh().catch((error) => {

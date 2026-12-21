@@ -1,0 +1,62 @@
+[
+  {
+    "accountId": "alice@example.com",
+    "balance": "0.0125",
+    "file": "customer-1.json"
+  },
+  {
+    "accountId": "bob@example.com",
+    "balance": "0.004",
+    "file": "customer-2.json"
+  },
+  {
+    "accountId": "carol@example.com",
+    "balance": "0.00725",
+    "file": "customer-3.json"
+  },
+  {
+    "accountId": "dave@example.com",
+    "balance": "0.001",
+    "file": "customer-4.json"
+  },
+  {
+    "accountId": "erin@example.com",
+    "balance": "0.015",
+    "file": "customer-5.json"
+  },
+  {
+    "accountId": "frank@example.com",
+    "balance": "0.0003",
+    "file": "customer-6.json"
+  },
+  {
+    "accountId": "grace@example.com",
+    "balance": "0.0098",
+    "file": "customer-7.json"
+  },
+  {
+    "accountId": "heidi@example.com",
+    "balance": "0.0022",
+    "file": "customer-8.json"
+  },
+  {
+    "accountId": "ivan@example.com",
+    "balance": "0",
+    "file": "customer-9.json"
+  },
+  {
+    "accountId": "judy@example.com",
+    "balance": "0.00555",
+    "file": "customer-10.json"
+  },
+  {
+    "accountId": "mallory@example.com",
+    "balance": "0.00064",
+    "file": "customer-11.json"
+  },
+  {
+    "accountId": "oscar@example.com",
+    "balance": "0.00333",
+    "file": "customer-12.json"
+  }
+]

@@ -8,6 +8,16 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
+    <header class="strip">
+      <a class="strip__mark" href="https://04arush.github.io/#projects">
+        <span class="strip__issue" aria-hidden="true"><small>No.</small>04</span>
+        <span class="strip__name">Arush <span>Singh</span></span>
+      </a>
+      <nav class="strip__links" aria-label="About this demo">
+        <a href="https://04arush.github.io/#projects">Portfolio</a>
+        <a href="https://github.com/04arush/ZK-Proof-of-Solvency">Code</a>
+      </nav>
+    </header>
     <main>
       <section aria-live="polite">
         <h1 id="headline">Reading the latest snapshot…</h1>
@@ -20,8 +30,11 @@
         </div>
       </section>
 
-      <p class="note">Try it as a demo customer: account ID <code>bob@example.com</code>, balance <code>0.0004</code>,
-        and <a href="./demo/bob.json" download>Bob's proof file</a>.</p>
+      <aside id="demo" class="demo" aria-labelledby="demo-title" hidden>
+        <h2 id="demo-title">Demo customers</h2>
+        <p>Pick one to fill in the form, then check. After that, change one digit of the balance and check again.</p>
+        <ul id="demo-list"></ul>
+      </aside>
 
       <form id="check">
         <h2>Is your balance part of that total?</h2>
@@ -55,6 +68,11 @@
         <input id="rpc" type="url" spellcheck="false" />
       </details>
     </main>
+    <footer class="fine">
+      <p>This is a demo on the Sepolia test network. The customers and balances are made up, and the reserves are test ETH.</p>
+      <p>A real exchange would give each customer only their own proof file, after they log in. Each file holds that customer’s salt for one snapshot. The key that creates every salt stays with the operator and is never published.</p>
+      <p>What you type stays in this browser. Only a hash of it is sent, with the proof, to be checked on-chain.</p>
+    </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

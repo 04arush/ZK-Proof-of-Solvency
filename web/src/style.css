@@ -1,50 +1,89 @@
+@font-face { font-family: Anton; src: url("/fonts/anton-latin-400-normal.woff2") format("woff2"); font-display: swap; }
+
+/* Warm paper tones from the portfolio, so arriving from it does not feel like a flash of white. */
 :root {
-    --ink: #16264a;
-    --muted: #55627c;
-    --wash: #e6ecf3;
-    --held: #16807a;
-    --owed: #d3a12c;
-    --bad: #b02a37;
-    color: var(--ink);
-    background: #fff;
-    font: 1.0625rem/1.55 Seravek, "Gill Sans Nova", Ubuntu, Calibri, "Source Sans 3", sans-serif;
-  }
-  
-  * { box-sizing: border-box; }
-  [hidden] { display: none !important; }
-  body { margin: 0; }
-  main { max-width: 46rem; margin: 0 auto; padding: clamp(2rem, 8vw, 5.5rem) 1.25rem 4rem; }
-  
-  h1 { max-width: 17ch; margin: 0 0 2.5rem; font-size: clamp(2.1rem, 7vw, 3.6rem); line-height: 1.06; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
-  h2 { margin: 0 0 0.4rem; font-size: 1.5rem; line-height: 1.2; }
-  h3 { margin: 0 0 0.25rem; font-size: 1.2rem; }
-  p { max-width: 60ch; margin: 0 0 1rem; }
-  .note { color: var(--muted); font-size: 0.95rem; }
-  
-  /* Both bars share one scale, so a shortfall is visible before any number is read. */
-  .row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
-  .row strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
-  .track { height: 2.75rem; margin: 0.3rem 0 1.1rem; background: var(--wash); }
-  .bar { height: 100%; width: 0; transition: width 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
-  #held-bar { background: var(--held); }
-  #owed-bar { background: var(--owed); }
-  [data-state="bad"] h1 { color: var(--bad); }
-  
-  form { margin-top: 4rem; }
-  label { display: block; margin: 1.25rem 0 0.35rem; font-weight: 600; }
-  input { width: 100%; padding: 0.7rem 0.8rem; font: inherit; color: inherit; background: #fff; border: 1.5px solid #8592a8; border-radius: 4px; }
-  button { margin: 1.75rem 0 0.75rem; padding: 0.8rem 1.5rem; font: inherit; font-weight: 600; color: #fff; background: var(--ink); border: 0; border-radius: 4px; cursor: pointer; }
-  button:hover { background: #24407c; }
-  button:disabled { opacity: 0.6; cursor: wait; }
-  :focus-visible { outline: 3px solid var(--owed); outline-offset: 2px; }
-  
-  #result { margin-top: 1rem; padding: 1.1rem 1.25rem; color: #fff; background: var(--bad); }
-  #result p { margin: 0; }
-  #result[data-kind="good"] { background: #126b66; }
-  #result[data-kind="warn"] { color: var(--ink); background: #f3dfa9; }
-  
-  details { margin-top: 3.5rem; }
-  summary { cursor: pointer; font-weight: 600; }
-  code { overflow-wrap: anywhere; }
-  
-  @media (prefers-reduced-motion: reduce) { .bar { transition: none; } }
+  --ink: #161412;
+  --muted: #5a544c;
+  --page: #f7f0e0;
+  --paper: #f1e6cc;
+  --panel: #fffdf6;
+  --red: #d7263d;
+  --focus: #1b4f9c;
+  --wash: #e6dabd;
+  --held: #16807a;
+  --owed: #d3a12c;
+  --bad: #b02a37;
+  color: var(--ink);
+  background: var(--page);
+  font: 1.0625rem/1.55 Seravek, "Gill Sans Nova", Ubuntu, Calibri, "Source Sans 3", sans-serif;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+main { max-width: 46rem; margin: 0 auto; padding: clamp(2rem, 8vw, 5.5rem) 1.25rem 4rem; }
+
+h1 { max-width: 17ch; margin: 0 0 2.5rem; font-size: clamp(2.1rem, 7vw, 3.6rem); line-height: 1.06; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
+h2 { margin: 0 0 0.4rem; font-size: 1.5rem; line-height: 1.2; }
+h3 { margin: 0 0 0.25rem; font-size: 1.2rem; }
+p { max-width: 60ch; margin: 0 0 1rem; }
+a { color: var(--ink); text-underline-offset: 0.2em; }
+code { overflow-wrap: anywhere; }
+.note { color: var(--muted); font-size: 0.95rem; }
+
+/* Both bars share one scale, so a shortfall is visible before any number is read. */
+.row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
+.row strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.track { height: 2.75rem; margin: 0.3rem 0 1.1rem; background: var(--wash); }
+.bar { height: 100%; width: 0; transition: width 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+#held-bar { background: var(--held); }
+#owed-bar { background: var(--owed); }
+[data-state="bad"] h1 { color: var(--bad); }
+
+form { margin-top: 4rem; }
+label { display: block; margin: 1.25rem 0 0.35rem; font-weight: 600; }
+input { width: 100%; padding: 0.7rem 0.8rem; font: inherit; color: inherit; background: var(--panel); border: 1.5px solid #8a8173; border-radius: 4px; }
+button { margin: 1.75rem 0 0.75rem; padding: 0.8rem 1.5rem; font: inherit; font-weight: 600; color: #fff; background: var(--ink); border: 0; border-radius: 4px; cursor: pointer; }
+button:hover { background: #3b3630; }
+button:disabled { opacity: 0.6; cursor: wait; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+#result { margin-top: 1rem; padding: 1.1rem 1.25rem; color: #fff; background: var(--bad); }
+#result p { margin: 0; }
+#result[data-kind="good"] { background: #126b66; }
+#result[data-kind="warn"] { color: var(--ink); background: #f3dfa9; border: 2px solid var(--owed); }
+
+details { margin-top: 3.5rem; }
+summary { cursor: pointer; font-weight: 600; }
+
+/* The portfolio's comic style shows only here and on the demo card. */
+.strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; padding: 0.7rem clamp(1rem, 4vw, 2rem); background: var(--paper); border-bottom: 3px solid var(--ink); }
+.strip__mark { display: flex; align-items: center; gap: 0.6rem; text-decoration: none; }
+.strip__issue { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; font: 400 1.15rem/0.8 Anton, Impact, "Arial Narrow", sans-serif; color: #fff; background: var(--red); border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); transform: rotate(-4deg); }
+.strip__issue small { margin-bottom: -0.3rem; font-size: 0.5rem; letter-spacing: 0.08em; }
+.strip__name { font: 400 1.35rem/1 Anton, Impact, "Arial Narrow", sans-serif; text-transform: uppercase; letter-spacing: 0.02em; }
+.strip__name span { color: var(--red); }
+.strip__links { display: flex; gap: 1.25rem; font-weight: 600; }
+
+/* Demo customers: a card to copy from, in the empty column on wide screens. */
+.demo { margin: 3rem 0 0; padding: 1.25rem 1.25rem 0.75rem; background: var(--panel); border: 3px solid var(--ink); box-shadow: 5px 5px 0 var(--ink); }
+.demo h2 { font-size: 1.25rem; }
+.demo p { font-size: 0.95rem; }
+.demo ul { margin: 0; padding: 0; list-style: none; }
+.demo li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 0.75rem; padding: 0.55rem 0; border-top: 1.5px dashed #c9bc9c; }
+.demo code { font-size: 0.85rem; }
+.demo li span { grid-row: 2; color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.demo button { grid-row: 1 / span 2; grid-column: 2; margin: 0; padding: 0.4rem 0.8rem; font-size: 0.9rem; color: var(--ink); background: var(--paper); border: 2px solid var(--ink); }
+.demo button:hover { background: #e9dab4; }
+
+footer.fine { max-width: 46rem; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; color: var(--muted); font-size: 0.9rem; border-top: 1.5px solid #d8cba9; }
+footer.fine p { margin: 0 0 0.6rem; }
+
+@media (min-width: 72rem) {
+  /* main and the footer share one grid, so their text lines up. */
+  main, footer.fine { display: grid; grid-template-columns: minmax(0, 46rem) 19rem; column-gap: 4rem; justify-content: center; max-width: 72rem; }
+  main > *, footer.fine > * { grid-column: 1; }
+  .demo { grid-column: 2; grid-row: 1 / span 3; align-self: start; position: sticky; top: 1.5rem; margin: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) { .bar { transition: none; } }
