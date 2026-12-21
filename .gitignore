@@ -22,5 +22,8 @@ scripts/node_modules/
 # Epoch inputs and user bundles (balances and salts)
 scripts/epochs/
 
-# Code Editor directories and files
-.vscode/
+
+# Frontend
+web/node_modules/
+web/dist/
+web/.env
