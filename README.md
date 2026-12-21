@@ -1,124 +1,150 @@
 # Zero-Knowledge Proof of Solvency (ZK-PoS)
 
-A zero-knowledge proof-of-solvency protocol that allows an asset custodian to prove liabilities coverage and non-negative user balances without disclosing individual account data.
+A custodian (an exchange, for example) proves on-chain that the funds it holds cover what it owes its customers. Each customer can check that their own balance is counted, without anyone learning another customer's balance.
 
-## What This Proves
+**[Try the live demo](https://04arush.github.io/ZK-Proof-of-Solvency/)**: 12 made-up customers on the Sepolia test network.
 
-This system provides a mathematical guarantee of liability solvency and honest individual inclusion. It cryptographically proves that a specific user's balance is correctly included as a leaf in a Merkle Sum Tree, that the tree's root sum matches the custodian's publicly declared aggregate liability, and that the user's balance and every sibling subtree sum on their path are non-negative (within the `[0, 2^64)` range). Ensuring non-negativity prevents the operator from hiding reserve deficits by injecting fake negative-balance accounts to artificially decrease the declared liabilities, all while preserving user privacy by keeping secrets and individual balances fully off-chain.
+| | Sepolia address |
+|---|---|
+| `SolvencyRegistry` | [`0xE9558b2FFFa79ae52a3E92797D898abdaB88c7E5`](https://sepolia.etherscan.io/address/0xE9558b2FFFa79ae52a3E92797D898abdaB88c7E5) |
+| `HonkVerifier` | [`0x40019c9f2126FFDe15DE15E3C038440DB5e6d8C6`](https://sepolia.etherscan.io/address/0x40019c9f2126FFDe15DE15E3C038440DB5e6d8C6) |
+
+## What it proves
+
+Solvency has two sides, and this project proves both:
+
+- **Liabilities.** The operator commits the root of a Merkle sum tree of every customer balance, together with the total. A customer proves, with a zero-knowledge proof, that a leaf built from *their own* account ID and balance is in that tree. The circuit uses `u128` for every balance and running sum, and overflow is checked. So no negative or wrapped-around amount can hide part of the total.
+- **Reserves.** The operator registers its reserve wallets. Each wallet signs an EIP-712 message to prove the operator controls it, and smart-contract wallets such as Safe can sign through ERC-1271. The contract reads their balances directly. A snapshot can't be published unless reserves cover the committed total (`Insolvent` revert). After that, `isSolvent()` stays true only while the latest snapshot is fresh and the reserves still cover it.
+
+Customers check for free. `verifyInclusion` is a `view` function, so the check is an `eth_call` and costs no gas.
+
+## How a check works
+
+```
+operator                                         customer (browser or CLI)
+────────                                         ─────────────────────────
+accounts.csv ──► Merkle sum tree ──► publish(root, total)   ──►  SolvencyRegistry (on-chain)
+                       │                                           ▲    │  reserves() ≥ total ?
+                       └─► one proof file per customer             │    ▼
+                           { epochId, salt, proof }  ──────►  leaf = Poseidon(userId, salt, balance)
+                                                              verifyInclusion(epochId, leaf, proof)
+```
+
+The proof file has no balance, path or neighbour data in it. The customer types their own account ID and balance. If the operator recorded a different balance, even off by one unit, the check fails. Only the leaf hash and the proof leave the browser.
 
 ## Prerequisites
 
-To build and run this project, the following tool versions are required:
+| Tool | Version |
+|---|---|
+| [Nargo](https://noir-lang.org/docs/getting_started/quick_start) | `1.0.0` |
+| [Foundry](https://getfoundry.sh) | `1.11.0` (CI pins `v1.9.0`) |
+| Node.js | `26` |
 
-- **Nargo**: `1.0.0-beta.26` (Noir package manager/compiler)
-- **Barretenberg (bb)**: `0.87.0` (Barretenberg proving backend CLI, with `@aztec/bb.js@5.0.0` library)
-- **Foundry**: `1.7.1` (Solidity compilation and testing framework)
-- **Node.js**: `v20.20.2` (TypeScript script execution environment)
+Proving and verifier generation use `@aztec/bb.js` `5.3.0` from npm, so no separate `bb` CLI is needed.
 
-## Setup & Installation
+## Setup
 
-Follow these steps in order to set up a working local environment:
+```bash
+git clone --recurse-submodules git@github.com:04arush/ZK-Proof-of-Solvency.git
+cd ZK-Proof-of-Solvency
 
-1. **Clone the repository and install Node.js dependencies**:
-   ```bash
-   cd scripts
-   npm install
-   ```
+(cd circuits/inclusion_proof && nargo compile)
+(cd scripts && npm ci)
+(cd contracts && forge build)
+(cd web && npm ci)
+```
 
-2. **Compile the Noir ZK circuit**:
-   ```bash
-   cd ../circuits/inclusion_proof
-   nargo compile
-   ```
+## Tests
 
-3. **Install Foundry dependencies and compile the smart contracts**:
-   ```bash
-   cd ../../contracts
-   forge install foundry-rs/forge-std --no-git
-   forge build
-   ```
+```bash
+(cd circuits/inclusion_proof && nargo test)    # 7 circuit tests, including the attacks
+(cd scripts && npm test && npm run typecheck)  # tree, ID and salt rules, CSV parsing
+(cd contracts && forge test)                   # 11 registry tests, one fuzz test
+(cd web && npm test)                           # the page computes the same leaf as the scripts
+(cd scripts && npm run e2e)                    # full run on a local Anvil chain
+(cd scripts && WEB=1 npm run e2e)              # ...and the same checks in headless Chrome
+```
 
-## Usage
+The end-to-end run deploys everything to a throwaway Anvil node, publishes a snapshot and generates a proof. It then checks three cases:
 
-This protocol features a complete pipeline from tree construction to on-chain verification.
+- **Honest balance:** the check passes.
+- **Balance off by 1 wei:** the check fails.
+- **Reserves leave after publishing:** the proof still verifies, but `isSolvent()` turns false.
 
-### 1. Build the Merkle Sum Tree
-To verify off-chain calculations and ensure that the Poseidon hashing implementation in TypeScript matches the circuit implementation, run the sanity tests and the demo builder:
+With `WEB=1`, it also runs the checker page in Chrome. The test confirms that the page never sends the account ID or balance over the network.
+
+CI runs all of this on every push and pull request. It also regenerates the Solidity verifier from the circuit and fails if it differs from the committed one.
+
+`forge coverage` on `SolvencyRegistry.sol`: **100%** lines, statements, branches and functions. The generated `UltraHonkVerifier.sol` and the deploy script are left out.
+
+## Running it on a network
+
+Every script reads its settings from environment variables. Load private keys with `read -rsp` so they stay out of your shell history, and `unset` them when you're done.
+
+```bash
+export RPC_URL=...                      # e.g. https://ethereum-sepolia-rpc.publicnode.com
+export ASSET=0x0000000000000000000000000000000000000000  # native ETH, or an ERC-20 address
+export MAX_AGE=172800                   # seconds a snapshot counts as current
+export OWNER=0x... PUBLISHER=0x...      # owner should be a multisig in production
+
+cd contracts
+forge script script/Deploy.s.sol --rpc-url "$RPC_URL" --private-key "$KEY" --broadcast
+export REGISTRY=0x...                   # printed by the script
+
+cd ../scripts
+export OWNER_KEY=... PUBLISHER_KEY=... RESERVE_KEY=...
+export SALT_KEY=$(openssl rand -hex 32) # keep it secret, and keep it: proofs need it
+
+npx tsx src/registerWallet.ts                                       # reserve wallet signs, owner registers
+npx tsx src/publishEpoch.ts accounts.csv epoch-1 <snapshot-unix-time>  # build the tree, publish root + total
+npx tsx src/proveUsers.ts epoch-1 [account-id]                      # proof file(s) in epochs/epoch-1/bundles/
+npx tsx src/verifyUser.ts <bundle.json> <account-id> <balance>     # the customer-side check, from a terminal
+```
+
+`accounts.csv` has the header `account_id,balance`, with balances as whole numbers in the asset's smallest unit (wei for ETH). `scripts/epochs/` holds every balance and salt, so it is gitignored.
+
+### The checker page
+
+```bash
+cd web
+cp .env.example .env      # set VITE_REGISTRY and the other values. They are public, so no secrets.
+npm run dev
+```
+
+To refresh the demo customers after publishing a snapshot:
+
 ```bash
 cd scripts
-npm test
-npx tsx src/demo.ts
+npx tsx src/proveUsers.ts demo-1
+npx tsx src/exportDemo.ts demo-1   # copies the proof files into web/public/demo/
 ```
 
-### 2. Run Circuit Tests
-Run unit tests for the Noir circuit to verify correctness of the inclusion and range proof logic under normal and adversarial conditions:
-```bash
-cd circuits/inclusion_proof
-nargo test
+`.github/workflows/pages.yml` builds the page and publishes it to GitHub Pages on every push to `main`.
+
+## Project structure
+
+```
+circuits/inclusion_proof/  Noir circuit: leaf → root inclusion with u128 sums (depth 20, about 1M accounts)
+contracts/                 SolvencyRegistry, the generated HonkVerifier, deploy script, Forge tests
+scripts/                   Tree builder, proving, publishing, wallet registration, user check, e2e
+web/                       Static checker page (Vite + viem), run entirely in the browser
 ```
 
-### 3. Generate Solidity Verifier
-Generate the Solidity verifier contract (`UltraHonkVerifier.sol`) from the compiled circuit's verification key:
-```bash
-cd scripts
-npx tsx src/genVerifier.ts
-```
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for the design, the attacks it stops and what it does not cover.
 
-### 4. Run the Proving Pipeline
-First write the circuit inputs for a demo user (`leafIndex` 0–3) to the gitignored `witness.json`, then execute the off-chain pipeline to solve the witness, construct the UltraHonk proof, verify it locally, and export the output payload (`proof.json`):
-```bash
-cd scripts
-npx tsx src/witness.ts 0
-npx tsx src/prove.ts
-```
+## Limitations
 
-### 5. Run the Solidity Test Suite
-Verify the smart contracts and the generated ZK verifier using Forge. The test suite loads the generated `proof.json` directly from the filesystem:
-```bash
-cd contracts
-forge test -vv
-```
-
-### 6. Local Contract Deployment
-To deploy the verifier and solvency contract to a local network (e.g., Anvil):
-```bash
-cd contracts
-forge script script/Deploy.s.sol --rpc-url <rpc_url> --broadcast
-```
-
-## Project Structure
-
-- `circuits/inclusion_proof/`: The Noir ZK-circuit codebase validating Merkle path inclusion and balance range checks.
-- `contracts/`: Solidity smart contracts containing the generated verifier, the solvency registry, and the Forge test suite.
-- `scripts/`: TypeScript/Node.js utilities for off-chain Merkle Sum Tree generation, witness formulation, and proving execution.
-
-## Testing & Coverage
-
-The Solidity test suite maintains **100% line, function, and branch coverage** on the core custom contract (`ProofOfSolvency.sol`).
-
-The following files are excluded from coverage analysis:
-- `contracts/src/UltraHonkVerifier.sol`: Machine-generated cryptographic verifier code produced automatically by Barretenberg, whose correctness is mathematically guaranteed by the backend compiler.
-- `contracts/script/Deploy.s.sol`: Local deployment script executed transiently off-chain to instantiate contracts, containing no persistent on-chain logic or state-modifying edge cases.
-
-To run the coverage suite and view the detailed report:
-```bash
-cd contracts
-forge coverage
-```
-
-## Architecture & Design Decisions
-
-This system utilizes a Merkle Sum Tree to securely bind user identities and balances inside hierarchical Poseidon hashes, which are verified using a Noir arithmetic circuit. The proving pipeline compiles these constraints into an UltraHonk proof, allowing gas-efficient, on-chain validation via smart contracts that match the committed liability roots. For a deep dive into the cryptographic layout, the range-proof mechanism, and detailed engineering choices, see [ARCHITECTURE.md](./ARCHITECTURE.md).
-
-## Security & Scope Note
-
-This repository represents an educational practice project designed to demonstrate ZK-circuit construction and Solidity smart contract integration. It has not been audited by a professional security firm, is not intended for production environments, and should not be used to manage real financial funds.
+- **Omitted accounts are only caught by customers who check.** If the operator leaves out a fraction `f` of accounts and `k` customers check, the chance that nobody notices is `(1 − f)^k`.
+- **Reserves are checked at publish tibecause it's your call whetme and on every read, not over time.** Borrowed funds that are returned later would only show up as `isSolvent()` turning false afterwards.
+- **One registry covers one asset on one chain.** The same funds could still be claimed by two unrelated registries.
+- **Not audited.** This is a portfolio project, so don't use it to hold or report on real funds.
 
 ## Credits
 
-- **Summa (PSE)**: Designed with inspiration from the open-source proof-of-solvency reference implementation by the Privacy & Scaling Explorations team at the Ethereum Foundation.
-- **Noir & Barretenberg**: Engineered using the Aztec's Noir domain-specific language and Aztec's Barretenberg proving system.
+- **Summa (PSE):** inspired by the proof-of-solvency work of the Privacy & Scaling Explorations team at the Ethereum Foundation.
+- **Noir & Barretenberg:** circuit language and UltraHonk proving system by Aztec.
+- **OpenZeppelin Contracts:** `Ownable2Step`, `EIP712`, `SignatureChecker`.
 
 ## License
 
-This project is licensed under the terms of the MIT License. See `LICENSE.md` for details.
+MIT. See [LICENSE.md](./LICENSE.md).
