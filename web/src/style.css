@@ -1,0 +1,50 @@
+:root {
+    --ink: #16264a;
+    --muted: #55627c;
+    --wash: #e6ecf3;
+    --held: #16807a;
+    --owed: #d3a12c;
+    --bad: #b02a37;
+    color: var(--ink);
+    background: #fff;
+    font: 1.0625rem/1.55 Seravek, "Gill Sans Nova", Ubuntu, Calibri, "Source Sans 3", sans-serif;
+  }
+  
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; }
+  main { max-width: 46rem; margin: 0 auto; padding: clamp(2rem, 8vw, 5.5rem) 1.25rem 4rem; }
+  
+  h1 { max-width: 17ch; margin: 0 0 2.5rem; font-size: clamp(2.1rem, 7vw, 3.6rem); line-height: 1.06; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
+  h2 { margin: 0 0 0.4rem; font-size: 1.5rem; line-height: 1.2; }
+  h3 { margin: 0 0 0.25rem; font-size: 1.2rem; }
+  p { max-width: 60ch; margin: 0 0 1rem; }
+  .note { color: var(--muted); font-size: 0.95rem; }
+  
+  /* Both bars share one scale, so a shortfall is visible before any number is read. */
+  .row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
+  .row strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+  .track { height: 2.75rem; margin: 0.3rem 0 1.1rem; background: var(--wash); }
+  .bar { height: 100%; width: 0; transition: width 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  #held-bar { background: var(--held); }
+  #owed-bar { background: var(--owed); }
+  [data-state="bad"] h1 { color: var(--bad); }
+  
+  form { margin-top: 4rem; }
+  label { display: block; margin: 1.25rem 0 0.35rem; font-weight: 600; }
+  input { width: 100%; padding: 0.7rem 0.8rem; font: inherit; color: inherit; background: #fff; border: 1.5px solid #8592a8; border-radius: 4px; }
+  button { margin: 1.75rem 0 0.75rem; padding: 0.8rem 1.5rem; font: inherit; font-weight: 600; color: #fff; background: var(--ink); border: 0; border-radius: 4px; cursor: pointer; }
+  button:hover { background: #24407c; }
+  button:disabled { opacity: 0.6; cursor: wait; }
+  :focus-visible { outline: 3px solid var(--owed); outline-offset: 2px; }
+  
+  #result { margin-top: 1rem; padding: 1.1rem 1.25rem; color: #fff; background: var(--bad); }
+  #result p { margin: 0; }
+  #result[data-kind="good"] { background: #126b66; }
+  #result[data-kind="warn"] { color: var(--ink); background: #f3dfa9; }
+  
+  details { margin-top: 3.5rem; }
+  summary { cursor: pointer; font-weight: 600; }
+  code { overflow-wrap: anywhere; }
+  
+  @media (prefers-reduced-motion: reduce) { .bar { transition: none; } }

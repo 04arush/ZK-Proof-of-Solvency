@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Check your balance is counted</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main>
+      <section aria-live="polite">
+        <h1 id="headline">Reading the latest snapshot…</h1>
+        <div id="scale" hidden>
+          <div class="row"><span>Held in reserve</span><strong id="held-amount"></strong></div>
+          <div class="track"><div id="held-bar" class="bar"></div></div>
+          <div class="row"><span>Owed to customers</span><strong id="owed-amount"></strong></div>
+          <div class="track"><div id="owed-bar" class="bar"></div></div>
+          <p id="snapshot" class="note"></p>
+        </div>
+      </section>
+
+      <p class="note">Try it as a demo customer: account ID <code>bob@example.com</code>, balance <code>0.0004</code>,
+        and <a href="./demo/bob.json" download>Bob's proof file</a>.</p>
+
+      <form id="check">
+        <h2>Is your balance part of that total?</h2>
+        <p>The total is only honest if nobody was left out. Only you can check your own account.</p>
+
+        <label for="account">Account ID</label>
+        <input id="account" required autocomplete="off" spellcheck="false" autocapitalize="none" />
+
+        <label for="balance">Balance at the snapshot time, in <span id="unit"></span></label>
+        <input id="balance" required inputmode="decimal" autocomplete="off" />
+
+        <label for="bundle">Proof file from your account</label>
+        <input id="bundle" type="file" required accept=".json,application/json" />
+
+        <button id="submit">Check my balance</button>
+        <p class="note">Your account ID and balance stay in this browser.</p>
+
+        <div role="status">
+          <div id="result" hidden>
+            <h3 id="result-title"></h3>
+            <p id="result-text"></p>
+          </div>
+        </div>
+      </form>
+
+      <details>
+        <summary>Verify this page’s sources</summary>
+        <p>Compare the registry address with one published somewhere else.</p>
+        <p><code id="registry"></code></p>
+        <label for="rpc">RPC endpoint used to read the chain</label>
+        <input id="rpc" type="url" spellcheck="false" />
+      </details>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
