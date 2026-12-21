@@ -1,0 +1,33 @@
+name: pages
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: { group: pages, cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with: { node-version: 26, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci && npm run build
+        working-directory: web
+        env:
+          VITE_REGISTRY: "0xB4aCEF24bBdB2c033c6de223660ffA3c19CD5134"
+          VITE_CHAIN_ID: "11155111"
+          VITE_RPC_URL: "https://ethereum-sepolia-rpc.publicnode.com"
+          VITE_SYMBOL: "ETH"
+          VITE_DECIMALS: "18"
+      - uses: actions/upload-pages-artifact@v5.0.1
+        with: { path: web/dist }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.deployment.outputs.page_url }}" }
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5.0.1
