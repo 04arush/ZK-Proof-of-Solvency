@@ -41,6 +41,11 @@ echo "--- operator recorded a different balance than bob sees"
 verify bob@example.com 4000000000000000000001
 [ "$CODE" = 1 ]; expect "included.*false"
 
+if [ "${WEB:-}" = 1 ]; then
+  echo "--- the same checks in a browser"
+  BUNDLE="$PWD/$BUNDLE" npm --prefix ../web run --silent test:browser
+fi
+
 echo "--- reserves leave after publication"
 cast send "$OWNER" --value 2000ether --private-key "$RESERVE_KEY" --rpc-url "$RPC_URL" > /dev/null
 verify bob@example.com 4000000000000000000000
