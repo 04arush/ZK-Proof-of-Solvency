@@ -22,6 +22,8 @@ scripts/node_modules/
 # Epoch inputs and user bundles (balances and salts)
 scripts/epochs/
 
+# VSCode settings
+.vscode/
 
 # Frontend
 web/node_modules/
